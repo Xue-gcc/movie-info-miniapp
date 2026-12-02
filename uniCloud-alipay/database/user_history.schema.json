@@ -1,0 +1,27 @@
+{
+	"bsonType": "object",
+	"required": ["userId", "movieId", "viewedAt"],
+	"permission": {
+		"read": false,
+		"create": false,
+		"update": false,
+		"delete": false
+	},
+	"properties": {
+		"_id": {
+			"description": "历史 ID"
+		},
+		"userId": {
+			"bsonType": "string",
+			"title": "用户 ID"
+		},
+		"movieId": {
+			"bsonType": "string",
+			"title": "电影 ID"
+		},
+		"viewedAt": {
+			"bsonType": "timestamp",
+			"title": "浏览时间"
+		}
+	}
+}

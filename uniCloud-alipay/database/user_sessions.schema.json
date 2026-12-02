@@ -1,0 +1,31 @@
+{
+	"bsonType": "object",
+	"required": ["userId", "tokenHash", "expiresAt"],
+	"permission": {
+		"read": false,
+		"create": false,
+		"update": false,
+		"delete": false
+	},
+	"properties": {
+		"_id": {
+			"description": "会话 ID"
+		},
+		"userId": {
+			"bsonType": "string",
+			"title": "用户 ID"
+		},
+		"tokenHash": {
+			"bsonType": "string",
+			"title": "令牌哈希"
+		},
+		"expiresAt": {
+			"bsonType": "timestamp",
+			"title": "过期时间"
+		},
+		"createdAt": {
+			"bsonType": "timestamp",
+			"title": "创建时间"
+		}
+	}
+}

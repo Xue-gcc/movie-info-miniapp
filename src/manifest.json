@@ -6,6 +6,11 @@
 	"versionCode": "100",
 	"transformPx": false,
 	"vueVersion": "3",
+	"uniStatistics": {
+		"enable": true,
+		"version": "2",
+		"debug": false
+	},
 	"app-plus": {
 		"usingComponents": true,
 		"nvueStyleCompiler": "uni-app",

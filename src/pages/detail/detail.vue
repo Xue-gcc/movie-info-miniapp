@@ -167,7 +167,7 @@
 										<text class="author-date">{{ formatDate(review.date) }}</text>
 									</view>
 								</view>
-								<view v-if="review.isUser" class="user-review-tag">我的短评</view>
+								<view v-if="review.isMine" class="user-review-tag">我的短评</view>
 								<text v-else class="review-rating">{{ review.rating }}</text>
 							</view>
 							<text class="review-copy">{{ review.text }}</text>
@@ -265,7 +265,7 @@
 						placeholder-class="review-placeholder"
 					/>
 					<view class="input-foot">
-						<text class="input-note">短评保存在本机</text>
+						<text class="input-note">{{ isLoggedIn() ? '登录用户短评将同步到云端' : '游客短评保存在本机' }}</text>
 						<text class="input-count">{{ reviewText.length }}/220</text>
 					</view>
 					<button class="submit-review pressable" @tap="submitReview">
@@ -288,13 +288,14 @@
 	import { computed, ref } from 'vue'
 	import { onLoad, onShow } from '@dcloudio/uni-app'
 	import { getMovieDetail, getMovieTrailer } from '@/services/movieService'
+	import { isLoggedIn } from '@/services/accountService'
 	import {
 		addReview,
-		getReviewsByMovie,
+		getMovieReviews,
 		isFavorite,
 		recordHistory,
 		toggleFavorite
-	} from '@/utils/storage'
+	} from '@/services/libraryService'
 	import { formatDate } from '@/utils/format'
 
 	const movieId = ref('')
@@ -305,7 +306,7 @@
 	const showReviewSheet = ref(false)
 	const reviewText = ref('')
 	const reviewRating = ref(4)
-	const userReviews = ref([])
+	const communityReviews = ref([])
 	const showTrailer = ref(false)
 	const trailerLoading = ref(false)
 	const trailerData = ref(null)
@@ -317,12 +318,7 @@
 	)
 
 	const allReviews = computed(() => {
-		const localReviews = userReviews.value.map((review) => ({
-			...review,
-			author: '银幕观众',
-			isUser: true
-		}))
-		return [...localReviews, ...(movie.value?.reviews || [])]
+		return [...communityReviews.value, ...(movie.value?.reviews || [])]
 	})
 
 	async function loadMovie(id) {
@@ -330,24 +326,35 @@
 		loading.value = true
 		movie.value = await getMovieDetail(movieId.value)
 		if (movie.value) {
-			recordHistory(movie.value.id)
-			refreshUserState()
+			await recordHistory(movie.value.id)
+			await refreshUserState()
 		}
 		loading.value = false
 	}
 
-	function refreshUserState() {
-		favorite.value = isFavorite(movieId.value)
-		userReviews.value = getReviewsByMovie(movieId.value)
+	async function refreshUserState() {
+		try {
+			favorite.value = await isFavorite(movieId.value)
+			communityReviews.value = await getMovieReviews(movieId.value)
+		} catch (error) {
+			console.warn('User state refresh failed', error)
+		}
 	}
 
-	function handleFavorite() {
+	async function handleFavorite() {
 		if (!movie.value?.id) return
-		favorite.value = toggleFavorite(movie.value.id)
-		uni.showToast({
-			title: favorite.value ? '已加入收藏' : '已取消收藏',
-			icon: 'none'
-		})
+		try {
+			favorite.value = await toggleFavorite(movie.value.id)
+			uni.showToast({
+				title: favorite.value ? '已加入收藏' : '已取消收藏',
+				icon: 'none'
+			})
+		} catch (error) {
+			uni.showToast({
+				title: error?.message || '收藏操作失败',
+				icon: 'none'
+			})
+		}
 	}
 
 	async function playTrailer() {
@@ -389,15 +396,25 @@
 		showReviewSheet.value = false
 	}
 
-	function submitReview() {
+	async function submitReview() {
 		if (!reviewText.value.trim()) {
 			uni.showToast({ title: '先写一点内容吧', icon: 'none' })
 			return
 		}
-		addReview(movie.value.id, reviewText.value, reviewRating.value)
-		refreshUserState()
-		closeReviewSheet()
-		uni.showToast({ title: '短评已保存', icon: 'none' })
+		try {
+			await addReview(movie.value.id, reviewText.value, reviewRating.value)
+			await refreshUserState()
+			closeReviewSheet()
+			uni.showToast({
+				title: isLoggedIn() ? '短评已同步到云端' : '游客短评已保存在本机',
+				icon: 'none'
+			})
+		} catch (error) {
+			uni.showToast({
+				title: error?.message || '短评保存失败',
+				icon: 'none'
+			})
+		}
 	}
 
 	function goBack() {

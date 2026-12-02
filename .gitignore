@@ -13,3 +13,7 @@ scripts/github-proxy.mjs
 wechat-preview.json
 wechat-preview.png
 wechat-upload.json
+.edge-*/
+qa-*.png
+hbuilder-*.png
+verify-*.mjs

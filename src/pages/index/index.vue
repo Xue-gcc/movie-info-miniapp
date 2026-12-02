@@ -167,7 +167,7 @@
 	import MoviePoster from '@/components/MoviePoster.vue'
 	import SectionHeader from '@/components/SectionHeader.vue'
 	import { getHomeFeed } from '@/services/movieService'
-	import { isFavorite, toggleFavorite } from '@/utils/storage'
+	import { isFavorite, toggleFavorite } from '@/services/libraryService'
 
 	const loading = ref(true)
 	const feed = ref({
@@ -195,16 +195,20 @@
 			feed.value = await getHomeFeed()
 			heroIndex.value = 0
 			heroImageFailed.value = false
-			refreshFavorite()
+			await refreshFavorite()
 		} finally {
 			loading.value = false
 		}
 	}
 
-	function refreshFavorite() {
-		isHeroFavorite.value = currentHero.value?.id
-			? isFavorite(currentHero.value.id)
-			: false
+	async function refreshFavorite() {
+		try {
+			isHeroFavorite.value = currentHero.value?.id
+				? await isFavorite(currentHero.value.id)
+				: false
+		} catch (error) {
+			isHeroFavorite.value = false
+		}
 	}
 
 	function startCarousel() {
@@ -222,14 +226,21 @@
 		refreshFavorite()
 	}
 
-	function toggleHeroFavorite() {
+	async function toggleHeroFavorite() {
 		if (!currentHero.value?.id) return
-		const added = toggleFavorite(currentHero.value.id)
-		isHeroFavorite.value = added
-		uni.showToast({
-			title: added ? '已加入收藏' : '已取消收藏',
-			icon: 'none'
-		})
+		try {
+			const added = await toggleFavorite(currentHero.value.id)
+			isHeroFavorite.value = added
+			uni.showToast({
+				title: added ? '已加入收藏' : '已取消收藏',
+				icon: 'none'
+			})
+		} catch (error) {
+			uni.showToast({
+				title: error?.message || '收藏操作失败',
+				icon: 'none'
+			})
+		}
 	}
 
 	function openMovie(movie) {

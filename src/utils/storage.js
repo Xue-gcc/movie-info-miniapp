@@ -117,3 +117,21 @@ export function clearUserData() {
 		}
 	})
 }
+
+export function getGuestLibrarySnapshot() {
+	return {
+		favorites: getFavoriteIds(),
+		history: getHistory(),
+		reviews: getReviews()
+	}
+}
+
+export function clearGuestLibrary() {
+	;[FAVORITES_KEY, HISTORY_KEY, REVIEWS_KEY].forEach((key) => {
+		try {
+			uni.removeStorageSync(key)
+		} catch (error) {
+			console.warn('Storage clear failed', key, error)
+		}
+	})
+}

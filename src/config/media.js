@@ -6,8 +6,6 @@ function readEnv(name, fallback = '') {
 	}
 }
 
-export const MEDIA_API_BASE = readEnv('VITE_MEDIA_API_BASE').replace(/\/+$/, '')
-
 export const DEMO_TRAILER_URL = readEnv(
 	'VITE_DEMO_TRAILER_URL'
 )

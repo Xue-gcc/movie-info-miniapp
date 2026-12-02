@@ -29,6 +29,12 @@
 			}
 		},
 		{
+			"path": "pages/account/account",
+			"style": {
+				"navigationStyle": "custom"
+			}
+		},
+		{
 			"path": "pages/detail/detail",
 			"style": {
 				"navigationStyle": "custom"

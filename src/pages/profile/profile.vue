@@ -11,17 +11,23 @@
 			</view>
 
 			<view class="identity page-pad">
-				<view class="avatar">
-					<text class="avatar-letter">S</text>
+				<button class="avatar pressable" aria-label="账号头像" @tap="handleAvatarTap">
+					<image
+						v-if="accountState.user?.avatarFileID"
+						class="avatar-image"
+						:src="accountState.user.avatarFileID"
+						mode="aspectFill"
+					/>
+					<text v-else class="avatar-letter">{{ avatarLetter }}</text>
 					<view class="avatar-dot" />
-				</view>
+				</button>
 				<view class="identity-copy">
-					<text class="identity-name">银幕观众</text>
-					<text class="identity-note">把看过的好电影留在这里</text>
+					<text class="identity-name">{{ displayName }}</text>
+					<text class="identity-note">{{ identityNote }}</text>
 				</view>
 				<view class="member-mark">
 					<text class="member-line">SC</text>
-					<text class="member-year">2026</text>
+					<text class="member-year">{{ isGuest ? 'GUEST' : 'MEMBER' }}</text>
 				</view>
 			</view>
 
@@ -40,6 +46,25 @@
 					<text class="stat-value">{{ reviewItems.length }}</text>
 					<text class="stat-label">短评</text>
 				</view>
+			</view>
+
+			<view class="account-actions page-pad">
+				<template v-if="isGuest">
+					<button class="account-action primary pressable" @tap="openAccount('login')">
+						登录账号
+					</button>
+					<button class="account-action pressable" @tap="openAccount('register')">
+						注册并同步游客数据
+					</button>
+				</template>
+				<template v-else>
+					<button class="account-action pressable" @tap="handleAvatarTap">
+						上传云端头像
+					</button>
+					<button class="account-action pressable" @tap="handleLogout">
+						退出登录
+					</button>
+				</template>
 			</view>
 		</view>
 
@@ -148,13 +173,15 @@
 
 			<view class="utility page-pad">
 				<view class="utility-heading">
-					<text class="eyebrow">LOCAL DATA</text>
-					<text class="utility-title">本地数据</text>
+					<text class="eyebrow">{{ isGuest ? 'LOCAL DATA' : 'CLOUD DATA' }}</text>
+					<text class="utility-title">{{ isGuest ? '游客数据' : '云端账号数据' }}</text>
 				</view>
 				<button class="utility-row pressable" @tap="confirmClear">
 					<view class="utility-copy">
-						<text class="utility-label">清空收藏与浏览记录</text>
-						<text class="utility-note">不会删除项目代码或 TMDB 配置</text>
+						<text class="utility-label">{{ isGuest ? '清空游客本地数据' : '清空本机搜索缓存' }}</text>
+						<text class="utility-note">
+							{{ isGuest ? '收藏、历史与短评将从本机移除' : '云端账号数据不会被删除' }}
+						</text>
 					</view>
 					<view class="chevron" />
 				</button>
@@ -163,7 +190,14 @@
 						<text class="utility-label">数据来源</text>
 						<text class="utility-note">{{ sourceLabel }}</text>
 					</view>
-					<view class="source-badge">{{ hasLiveSource ? 'LIVE' : 'DEMO' }}</view>
+					<view class="source-badge">{{ cloudCapable ? 'CLOUD' : 'LOCAL' }}</view>
+				</view>
+				<view class="utility-row static">
+					<view class="utility-copy">
+						<text class="utility-label">运行与调试</text>
+						<text class="utility-note">{{ runtimeLabel }}</text>
+					</view>
+					<view class="source-badge">{{ isGuest ? 'GUEST' : 'AUTH' }}</view>
 				</view>
 			</view>
 		</view>
@@ -179,29 +213,52 @@
 	import EmptyState from '@/components/EmptyState.vue'
 	import MoviePoster from '@/components/MoviePoster.vue'
 	import { findMovieById } from '@/data/movies'
-	import { getSourceLabel, hasTmdbAccess } from '@/services/movieService'
+	import { getSourceLabel, hasCloudRuntime } from '@/services/movieService'
 	import {
-		clearUserData,
+		accountState,
+		initializeAccount,
+		isLoggedIn,
+		logoutAccount,
+		updateAccountAvatar
+	} from '@/services/accountService'
+	import {
+		clearLocalGuestData,
 		deleteReview,
-		getFavoriteIds,
-		getHistory,
-		getReviews
-	} from '@/utils/storage'
+		loadLibrarySnapshot,
+		resetLibraryCache
+	} from '@/services/libraryService'
+	import { clearSearchHistory } from '@/utils/storage'
 	import { formatDate } from '@/utils/format'
 
 	const activeTab = ref('favorites')
-	const favoriteIds = ref([])
-	const history = ref([])
-	const reviews = ref([])
+	const library = ref({
+		favorites: [],
+		history: [],
+		reviews: []
+	})
 	const sourceLabel = getSourceLabel()
-	const hasLiveSource = hasTmdbAccess()
+	const cloudCapable = hasCloudRuntime()
+	const runtimeLabel = `${uni.getSystemInfoSync().uniPlatform || 'uni-app'} · ${
+		cloudCapable ? 'uniCloud 已接入' : '本地模式'
+	}`
+
+	const isGuest = computed(() => !isLoggedIn())
+	const displayName = computed(() =>
+		isGuest.value ? '银幕游客' : accountState.user?.displayName || accountState.user?.username
+	)
+	const identityNote = computed(() =>
+		isGuest.value ? '游客模式 · 数据保存在本机' : '独立账号 · 数据已连接云端'
+	)
+	const avatarLetter = computed(() =>
+		String(displayName.value || 'S').slice(0, 1).toUpperCase()
+	)
 
 	const favoriteMovies = computed(() =>
-		favoriteIds.value.map((id) => findMovieById(id)).filter(Boolean)
+		library.value.favorites.map((id) => findMovieById(id)).filter(Boolean)
 	)
 
 	const historyItems = computed(() =>
-		history.value
+		library.value.history
 			.map((item) => ({
 				...item,
 				movie: findMovieById(item.movieId)
@@ -210,7 +267,7 @@
 	)
 
 	const reviewItems = computed(() =>
-		reviews.value.map((item) => ({
+		library.value.reviews.map((item) => ({
 			...item,
 			movie: findMovieById(item.movieId)
 		}))
@@ -222,10 +279,24 @@
 		{ key: 'reviews', label: '我的短评', count: reviewItems.value.length }
 	])
 
-	function refresh() {
-		favoriteIds.value = getFavoriteIds()
-		history.value = getHistory()
-		reviews.value = getReviews()
+	async function refresh(force = true) {
+		await initializeAccount()
+		try {
+			library.value = await loadLibrarySnapshot(force)
+		} catch (error) {
+			console.warn('Profile library refresh failed', error)
+			library.value = {
+				favorites: [],
+				history: [],
+				reviews: []
+			}
+			if (!isGuest.value) {
+				uni.showToast({
+					title: '云端数据加载失败',
+					icon: 'none'
+				})
+			}
+		}
 	}
 
 	function openMovie(movie) {
@@ -239,10 +310,18 @@
 		uni.showModal({
 			title: '删除短评',
 			content: '确定删除这条短评吗？',
-			success(result) {
+			async success(result) {
 				if (!result.confirm) return
-				deleteReview(reviewId)
-				refresh()
+				try {
+					await deleteReview(reviewId)
+					resetLibraryCache()
+					await refresh()
+				} catch (error) {
+					uni.showToast({
+						title: error?.message || '删除失败',
+						icon: 'none'
+					})
+				}
 			}
 		})
 	}
@@ -250,18 +329,89 @@
 	function confirmClear() {
 		uni.showModal({
 			title: '清空本地数据',
-			content: '收藏、浏览历史和短评都会被清除，是否继续？',
+			content: isGuest.value
+				? '游客收藏、浏览历史和短评都会被清除，是否继续？'
+				: '只会清理本机搜索缓存，云端账号数据不会删除。',
 			confirmColor: '#d64b36',
-			success(result) {
+			async success(result) {
 				if (!result.confirm) return
-				clearUserData()
-				refresh()
+				clearSearchHistory()
+				if (isGuest.value) await clearLocalGuestData()
+				resetLibraryCache()
+				await refresh()
 				uni.showToast({ title: '已清空', icon: 'none' })
 			}
 		})
 	}
 
-	onShow(refresh)
+	function openAccount(mode = 'login') {
+		uni.navigateTo({
+			url: `/pages/account/account?mode=${mode}`
+		})
+	}
+
+	function handleLogout() {
+		uni.showModal({
+			title: '退出登录',
+			content: '退出后将回到游客模式，云端数据会保留。',
+			success: async (result) => {
+				if (!result.confirm) return
+				await logoutAccount()
+				resetLibraryCache()
+				await refresh()
+			}
+		})
+	}
+
+	function handleAvatarTap() {
+		if (isGuest.value) {
+			openAccount('register')
+			return
+		}
+		if (!cloudCapable) {
+			uni.showToast({
+				title: '当前环境未启用云存储',
+				icon: 'none'
+			})
+			return
+		}
+		uni.chooseImage({
+			count: 1,
+			sizeType: ['compressed'],
+			sourceType: ['album', 'camera'],
+			success: async (result) => {
+				const filePath = result.tempFilePaths?.[0]
+				if (!filePath) return
+				uni.showLoading({
+					title: '上传头像',
+					mask: true
+				})
+				try {
+					const extension = String(filePath).split('.').pop() || 'jpg'
+					const upload = await uniCloud.uploadFile({
+						filePath,
+						cloudPath: `user-avatars/${accountState.user.id}/${Date.now()}.${extension}`
+					})
+					await updateAccountAvatar(upload.fileID)
+					uni.hideLoading()
+					uni.showToast({
+						title: '头像已同步',
+						icon: 'success'
+					})
+				} catch (error) {
+					uni.hideLoading()
+					uni.showToast({
+						title: error?.message || '头像上传失败',
+						icon: 'none'
+					})
+				}
+			}
+		})
+	}
+
+	onShow(() => {
+		refresh(false)
+	})
 </script>
 
 <style scoped>
@@ -337,6 +487,12 @@
 		border: 1rpx solid rgba(255, 248, 236, 0.4);
 		border-radius: 50%;
 		background: #f0dfca;
+	}
+
+	.avatar-image {
+		width: 100%;
+		height: 100%;
+		border-radius: 50%;
 	}
 
 	.avatar-letter {
@@ -430,6 +586,35 @@
 		width: 1rpx;
 		height: 46rpx;
 		background: rgba(255, 248, 236, 0.16);
+	}
+
+	.account-actions {
+		position: relative;
+		z-index: 2;
+		display: grid;
+		grid-template-columns: 1fr 1.35fr;
+		gap: 12rpx;
+		padding-top: 18rpx;
+		padding-bottom: 26rpx;
+		border-top: 1rpx solid rgba(255, 248, 236, 0.14);
+	}
+
+	.account-action {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 72rpx;
+		padding: 0 18rpx;
+		border: 1rpx solid rgba(255, 248, 236, 0.26);
+		border-radius: 8px;
+		color: #fff8ec;
+		font-size: 21rpx;
+		text-align: center;
+	}
+
+	.account-action.primary {
+		border-color: var(--accent);
+		background: var(--accent);
 	}
 
 	.profile-body {

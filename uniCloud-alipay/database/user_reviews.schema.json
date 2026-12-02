@@ -1,0 +1,45 @@
+{
+	"bsonType": "object",
+	"required": ["userId", "movieId", "text", "rating", "author", "createdAt"],
+	"permission": {
+		"read": false,
+		"create": false,
+		"update": false,
+		"delete": false
+	},
+	"properties": {
+		"_id": {
+			"description": "短评 ID"
+		},
+		"userId": {
+			"bsonType": "string",
+			"title": "用户 ID"
+		},
+		"movieId": {
+			"bsonType": "string",
+			"title": "电影 ID"
+		},
+		"author": {
+			"bsonType": "string",
+			"title": "作者"
+		},
+		"text": {
+			"bsonType": "string",
+			"title": "短评内容"
+		},
+		"rating": {
+			"bsonType": "int",
+			"title": "评分",
+			"minimum": 1,
+			"maximum": 5
+		},
+		"createdAt": {
+			"bsonType": "timestamp",
+			"title": "创建时间"
+		},
+		"updatedAt": {
+			"bsonType": "timestamp",
+			"title": "更新时间"
+		}
+	}
+}

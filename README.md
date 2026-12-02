@@ -1,174 +1,223 @@
 # 银幕电影资讯小程序
 
-基于 Vue 3 与 uni-app 的电影资讯项目，覆盖首页、片库、搜索、电影详情和个人中心。
+基于 Vue 3、uni-app 和 uniCloud 的电影资讯应用，同时支持 H5 与微信小程序。
 
 ## 已实现功能
 
-- 首页热映轮播、正在热映、趋势榜和即将上映片单
-- 片库类型、年代、评分筛选，网格/列表切换和分页加载
-- 电影详情、剧情、演职员、预告片入口、剧照和短评
-- 收藏、浏览历史、本地短评和数据清理
-- TMDB API 数据层，以及无 Key 时可运行的本地演示数据
-- 微信小程序与 H5 共用页面和组件
+- 首页热映轮播、正在热映、趋势榜和即将上映片单。
+- 片库类型、年代、评分筛选，网格/列表切换和分页加载。
+- 电影详情、剧情、演职员、预告片入口、剧照和观众短评。
+- 游客模式：无需注册即可浏览、收藏、记录历史和使用本机短评。
+- 独立账号：注册、登录、退出登录和 30 天会话令牌。
+- 注册时自动把游客收藏、浏览历史和短评迁移到云端账号。
+- 登录用户的收藏、浏览历史和短评存储在 uniCloud 数据库。
+- 云端头像上传，使用 uniCloud 云存储。
+- TMDB 请求改由 `movieCatalog` 云函数代理，前端不保存 TMDB Key。
+- 国内预告片通过 `getMovieTrailer` 云函数返回播放地址。
+- uni 统计 2.0 已启用，运行时错误会写入控制台。
+- 微信小程序与 H5 共用页面和业务组件。
 
-## 目录结构
+## 技术架构
 
 ```text
-components/          通用组件
-data/                本地电影数据
-pages/               页面
-services/            TMDB 数据服务
-styles/              全局视觉样式
-utils/               本地存储和格式化工具
-static/              静态资源
+Vue 3 + uni-app
+   ├─ H5
+   └─ 微信小程序
+          │
+          ▼
+uniCloud 支付宝云
+   ├─ userCenter          账号、会话、收藏、历史、短评
+   ├─ movieCatalog        受保护的电影资料代理
+   ├─ getMovieTrailer     国内预告片地址
+   ├─ app_users           账号
+   ├─ user_sessions       登录会话
+   ├─ user_favorites      用户收藏
+   ├─ user_history        用户浏览历史
+   ├─ user_reviews        用户短评
+   └─ movie_trailers      电影预告片配置
 ```
+
+当前服务空间：
+
+```text
+movie-info-trailer
+env-00jy738nelvg
+```
+
+## 账号与安全
+
+- 账号为 4-20 位字母、数字或下划线。
+- 密码长度为 6-72 位。
+- 云端仅保存随机盐和 `scrypt` 密码哈希，不保存明文密码。
+- 登录成功后生成随机会话令牌，数据库只保存令牌的 SHA-256 哈希。
+- 会话默认 30 天过期。
+- 所有用户数据通过 `userCenter` 云函数访问。
+- `app_users`、`user_sessions`、`user_favorites`、`user_history`、
+  `user_reviews` 均关闭客户端直接读写权限。
+
+## 游客模式
+
+未登录时：
+
+- 电影浏览、搜索和详情不受限制。
+- 收藏、浏览历史、短评和搜索记录保存在本机。
+- 个人中心显示 `GUEST`。
+
+游客注册后：
+
+- 创建 `app_users` 账号记录。
+- 游客收藏、历史和短评写入对应的云端集合。
+- 本机游客收藏、历史和短评被清空，避免重复。
+- 搜索历史仍保留在本机。
+
+## TMDB Key 与第三方密钥
+
+前端源码和构建文件中不再包含 TMDB Key。请在 uniCloud 控制台的云函数环境变量中配置：
+
+```text
+movieCatalog:
+  TMDB_API_KEY
+  或 TMDB_BEARER_TOKEN
+  可选 TMDB_IMAGE_BASE
+
+getMovieTrailer:
+  可选 MEDIA_API_BASE
+  可选 MEDIA_API_KEY
+```
+
+`TMDB_IMAGE_BASE` 可以指向自建图片代理或国内 CDN。未配置云端电影代理时，
+应用自动回退到项目内置电影数据。
+
+## 云存储与 CDN
+
+登录用户可以在“我的”页面上传头像：
+
+```text
+user-avatars/{userId}/{timestamp}.jpg
+```
+
+文件存入 uniCloud 云存储，数据库仅保存文件地址。预告片、海报和剧照也可以
+放入 uniCloud 云存储或国内 CDN，前端只保存播放地址。
+
+云函数只返回媒体地址，不转发视频文件。
 
 ## 本地运行
 
 ### HBuilderX
 
 1. 使用 HBuilderX 打开项目目录。
-2. 运行到浏览器即可预览 H5。
-3. 运行到微信开发者工具即可调试小程序。
+2. 使用“运行到浏览器”调试 H5。
+3. 使用“运行到微信开发者工具”调试小程序。
 
-也可以使用标准 CLI：
+HBuilderX 运行和发行时会自动注入已绑定的 uniCloud 服务空间。
+
+### CLI
 
 ```powershell
 npm run dev:h5
-```
-
-### 构建 H5
-
-执行标准生产构建：
-
-```powershell
 npm run build:h5
-```
-
-构建结果位于：
-
-```text
-unpackage/dist/build/h5
-```
-
-在 HBuilderX 中也可以选择“发行 -> 网站-H5手机版”。
-
-HBuilderX 命令行发行方式：
-
-```powershell
-& "D:\Users\Administrator\Desktop\HBuilderX\cli.exe" publish web --project "D:\Users\Administrator\Desktop\codex_work\movie-info-miniapp" --webTitle "银幕电影资讯"
-```
-
-## TMDB 配置
-
-项目默认读取本地演示数据。配置 Key 后会自动优先请求 TMDB：
-
-1. 复制 `.env.example` 为 `.env.local`。
-2. 填写 `VITE_TMDB_API_KEY`。
-3. 重新构建 H5 或重新运行项目。
-
-开发阶段也可以在 HBuilderX 控制台执行：
-
-```js
-uni.setStorageSync('tmdb_api_key', '你的 TMDB v3 API Key')
-```
-
-公开 H5 中的 Key 会出现在前端构建产物里，仅适合课程和非商业用途。需要保密时应增加服务端代理。
-
-## 国内预告片接口
-
-配置 `.env.local`：
-
-```text
-VITE_MEDIA_API_BASE=https://media-api.example.com/api
-```
-
-详情页会请求：
-
-```text
-GET {VITE_MEDIA_API_BASE}/movies/{movieId}/trailer
-```
-
-接口返回示例：
-
-```json
-{
-	"playUrl": "https://video.example.com/trailers/movie.mp4",
-	"poster": "https://video.example.com/trailers/movie-cover.jpg",
-	"provider": "腾讯云点播",
-	"duration": 150
-}
-```
-
-页面使用微信小程序原生 `<video>` 播放，不再跳转 YouTube。未配置国内媒体接口时，
-页面会显示“预告片暂未收录”。如需播放演示视频，可以显式配置
-`VITE_DEMO_TRAILER_URL`。
-
-正式使用自有视频时，需要在微信公众平台配置对应的 `request` 和
-`downloadFile` 合法域名。
-
-### uniCloud 云函数
-
-项目已内置：
-
-```text
-uniCloud-alipay/cloudfunctions/getMovieTrailer
-uniCloud-alipay/database/movie_trailers.schema.json
-```
-
-使用前需要：
-
-1. 在 HBuilderX 中登录 DCloud 账号。
-2. 创建并绑定 uniCloud 服务空间。
-3. 上传 `getMovieTrailer` 云函数。
-4. 上传 `movie_trailers` 数据表结构。
-5. 在集合中录入每部电影的真实国内预告片记录。
-
-前端会优先调用 `uniCloud.callFunction`；云函数不可用时，再尝试
-`VITE_MEDIA_API_BASE` 指定的国内媒体接口。
-
-## 微信小程序
-
-生成微信小程序构建：
-
-```powershell
+npm run dev:mp-weixin
 npm run build:mp-weixin
 ```
 
-构建结果位于：
+直接使用 CLI 构建 H5 时，如需调用 uniCloud，应通过 HBuilderX 注入
+`UNI_CLOUD_SPACES`，或在 HBuilderX 中运行和发行。
+
+构建目录：
 
 ```text
+dist/build/h5
 dist/build/mp-weixin
 ```
 
-使用微信开发者工具导入该目录即可在微信小程序模拟器中预览。
+## uniCloud 资源上传
 
-当前微信小程序 AppID：
+从项目根目录使用 HBuilderX CLI：
 
-```text
-wxb5004cac1abf9727
+```powershell
+& "D:\Users\Administrator\Desktop\HBuilderX\cli.exe" cloud functions `
+  --upload cloudfunction --prj movie-info-miniapp `
+  --provider alipay --name userCenter --force
+
+& "D:\Users\Administrator\Desktop\HBuilderX\cli.exe" cloud functions `
+  --upload db --prj movie-info-miniapp `
+  --provider alipay --name app_users.schema.json --force
 ```
 
-如需切换到其他微信小程序，请同步修改 `src/manifest.json` 中的
-`mp-weixin.appid`。
+云函数目录：
 
-## 部署路径
+```text
+uniCloud-alipay/cloudfunctions
+```
 
-`manifest.json` 已按 GitHub 仓库名 `movie-info-miniapp` 配置：
+数据库结构目录：
+
+```text
+uniCloud-alipay/database
+```
+
+## H5 跨域
+
+微信小程序调用 uniCloud 不经过浏览器 CORS。H5 发布后必须在 uniCloud 服务空间配置
+H5 安全域名，否则注册、登录和云端数据请求会被浏览器拦截。
+
+需要配置的来源包括：
+
+```text
+https://xue-gcc.github.io
+DCloud 前端网页托管域名
+本地调试域名（如 http://127.0.0.1:5173）
+```
+
+## 前端网页托管
+
+项目构建产物可直接上传到 uniCloud 前端网页托管：
+
+```text
+dist/build/h5
+```
+
+上传前需要确认托管根路径与 `h5.publicPath` 一致。当前 GitHub Pages 使用：
 
 ```text
 /movie-info-miniapp/
 ```
 
-如果 GitHub 仓库名不同，需要同步修改 `h5.router.base` 和 `h5.publicPath`。
+如果 uniCloud 托管部署在根路径，应单独构建根路径版本或把构建文件放入同名子目录。
 
-## 当前状态
+## 统计与调试
 
-项目已部署到 GitHub Pages：
+`manifest.json` 已启用 uni 统计 2.0。开发调试可通过 HBuilderX 控制台查看运行日志。
+个人中心会显示运行平台和 uniCloud 接入状态。
+
+## 插件与扩展
+
+项目支持 uni-app 的 `uni_modules` 插件机制。当前没有引入无必要的第三方插件。
+新增功能时可通过以下位置扩展：
+
+- `src/components`：通用 UI 组件。
+- `src/services`：云端或第三方服务适配。
+- `src/config`：接口与功能配置。
+- `src/uni_modules`：从 DCloud 插件市场安装的插件。
+- `uniCloud-alipay/cloudfunctions`：独立云函数。
+
+## 微信小程序
+
+当前 AppID：
 
 ```text
-https://xue-gcc.github.io/movie-info-miniapp/
+wxb5004cac1abf9727
 ```
+
+构建目录：
+
+```text
+dist/build/mp-weixin
+```
+
+如需更换小程序，请修改 `src/manifest.json` 中的 `mp-weixin.appid`。
+
+## 部署状态
 
 GitHub 仓库：
 
@@ -176,4 +225,13 @@ GitHub 仓库：
 https://github.com/Xue-gcc/movie-info-miniapp
 ```
 
-Pages 发布源为 `gh-pages` 分支根目录。
+GitHub Pages：
+
+```text
+https://xue-gcc.github.io/movie-info-miniapp/
+```
+
+源码分支为 `main`，Pages 发布分支为 `gh-pages`。
+
+云端账号功能已经通过直接云函数调用验证。GitHub Pages 上的 H5 在配置
+uniCloud 安全域名之前，账号相关请求仍可能被 CORS 拦截。
