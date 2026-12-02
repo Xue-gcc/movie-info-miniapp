@@ -16,4 +16,5 @@ wechat-upload.json
 .edge-*/
 qa-*.png
 hbuilder-*.png
+dcloud-console.png
 verify-*.mjs

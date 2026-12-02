@@ -224,3 +224,28 @@ uniCloud-alipay
 
 - 文件大小：`144021` 字节
 - 最后修改时间：`2026/11/25 16:55:52`
+
+## 11. 2026-12-02 实现更新
+
+已完成：
+
+- `userCenter` 提供注册、登录、退出、收藏、历史、短评和头像更新。
+- 密码使用随机盐和 `scrypt` 哈希保存。
+- 游客注册时迁移本机收藏、历史和短评。
+- 本地安全域名已补充 `127.0.0.1:5173`。
+- GitHub Pages 安全域名已补充 `xue-gcc.github.io`。
+- H5 已发布到 uniCloud 前端网页托管：
+
+```text
+https://env-00jy738nelvg-static.normal.cloudstatic.cn/movie-info-miniapp/
+```
+
+- 托管 H5 实测账号注册后显示 `MEMBER`。
+- 云端收藏、浏览历史和短评实测为 `1/1/1`。
+- 云存储头像上传和显示实测成功。
+- uni 统计切换为公有版，消除了缺少 `uni-stat-receiver` 的 500 请求。
+
+仍待配置：
+
+- 真实 TMDB Key：应进入 uniCloud 云函数环境变量配置，
+  不在聊天、前端源码或 Git 中保存。
