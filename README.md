@@ -161,34 +161,36 @@ uniCloud-alipay/database
 微信小程序调用 uniCloud 不经过浏览器 CORS。H5 发布后必须在 uniCloud 服务空间配置
 H5 安全域名，否则注册、登录和云端数据请求会被浏览器拦截。
 
-需要配置的来源包括：
+当前已经配置：
 
 ```text
-https://xue-gcc.github.io
-DCloud 前端网页托管域名
-本地调试域名（如 http://127.0.0.1:5173）
+127.0.0.1:5173
+localhost:5173
+env-00jy738nelvg-static.normal.cloudstatic.cn
+xue-gcc.github.io
 ```
 
 ## 前端网页托管
 
-项目构建产物可直接上传到 uniCloud 前端网页托管：
+项目已部署到 uniCloud 前端网页托管：
 
 ```text
-dist/build/h5
+https://env-00jy738nelvg-static.normal.cloudstatic.cn/movie-info-miniapp/
 ```
 
-上传前需要确认托管根路径与 `h5.publicPath` 一致。当前 GitHub Pages 使用：
+托管目录：
 
 ```text
-/movie-info-miniapp/
+/movie-info-miniapp
 ```
 
-如果 uniCloud 托管部署在根路径，应单独构建根路径版本或把构建文件放入同名子目录。
+该路径与 `h5.publicPath` 一致。文件上传后如果 CDN 仍返回旧文件，需要刷新托管 CDN 缓存。
 
 ## 统计与调试
 
-`manifest.json` 已启用 uni 统计 2.0。开发调试可通过 HBuilderX 控制台查看运行日志。
-个人中心会显示运行平台和 uniCloud 接入状态。
+`manifest.json` 已启用 uni 统计 2.0 公有版。开发调试可通过 HBuilderX 控制台查看运行日志。
+个人中心会显示运行平台和 uniCloud 接入状态。运行错误由 `App.vue` 的 `onError`
+输出到控制台。
 
 ## 插件与扩展
 
@@ -233,5 +235,12 @@ https://xue-gcc.github.io/movie-info-miniapp/
 
 源码分支为 `main`，Pages 发布分支为 `gh-pages`。
 
-云端账号功能已经通过直接云函数调用验证。GitHub Pages 上的 H5 在配置
-uniCloud 安全域名之前，账号相关请求仍可能被 CORS 拦截。
+uniCloud 网页托管上的账号功能已经实际验证：
+
+- 游客注册后显示 `MEMBER`。
+- 收藏、浏览历史和短评写入云数据库。
+- 个人中心展示云端 `1/1/1` 统计数据。
+- 托管 H5 不再出现统计 500 请求。
+
+GitHub Pages 的 H5 也可以访问云函数，但其安全域名需要继续保留在 uniCloud
+跨域配置中。

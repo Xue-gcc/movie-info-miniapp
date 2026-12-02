@@ -93,7 +93,10 @@ export async function registerAccount(username, password, guestData = {}) {
 		password,
 		guestData
 	})
-	applySession(result.session)
+	applySession({
+		...result.session,
+		user: result.user
+	})
 	clearGuestLibrary()
 	return result
 }
@@ -103,7 +106,10 @@ export async function loginAccount(username, password) {
 		username,
 		password
 	})
-	applySession(result.session)
+	applySession({
+		...result.session,
+		user: result.user
+	})
 	return result
 }
 
